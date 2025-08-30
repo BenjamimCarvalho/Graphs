@@ -1,0 +1,71 @@
+import pandas as pd
+import matplotlib.pyplot as plt
+import numpy as np
+import os
+
+# Caminho do arquivo Excel
+file_path = r"C:\Users\buxoc\Jupyter\log2.xlsx"
+
+# Lê os dados
+df = pd.read_excel(file_path, engine="openpyxl")
+print(df.head())
+
+# Extrai os nomes das amostras
+amostras = df.iloc[0:5, 0].tolist()
+
+# Separa grupos com base nos nomes originais
+grupo_p = [nome for nome in amostras if "P" in nome]
+grupo_n = [nome for nome in amostras if "N" in nome]
+
+# Define cores com base nos nomes originais, mas usa os nomes limpos como chave
+cores = {nome: ('blue' if 'P' in nome else 'red') for nome in amostras}
+
+# Colunas de proteínas (valores médios estão em colunas ímpares, desvios nas pares seguintes)
+colunas_proteinas = list(range(1, df.shape[1], 2))
+
+# Cria pasta de saída
+output_folder = r"C:\Users\buxoc\Jupyter"
+os.makedirs(output_folder, exist_ok=True)
+
+# Loop para gerar e salvar gráficos individuais em SVG
+for col in colunas_proteinas:
+    fig, ax = plt.subplots(figsize=(5, 5))  # figura separada para cada proteína
+
+    valores_media = df.iloc[0:5, col]
+    valores_sd = df.iloc[0:5, col + 1]
+    reta_y = df.iloc[5, col]
+    reta_superior = reta_y + df.iloc[5, col + 1]
+    reta_inferior = reta_y - df.iloc[5, col + 1]
+
+    # Gráfico com barras de erro
+    for i, nome_limpo in enumerate(amostras):
+        ax.errorbar(i, valores_media.iloc[i], yerr=valores_sd.iloc[i], fmt='o',
+                    capsize=5, markersize=6, color=cores[nome_limpo], ecolor='black', elinewidth=1)
+
+    # Linhas horizontais de referência
+    ax.axhline(y=reta_y, color='blue', linestyle='-', linewidth=1.5)
+    ax.axhline(y=reta_superior, color='blue', linestyle='--', linewidth=1)
+    ax.axhline(y=reta_inferior, color='blue', linestyle='--', linewidth=1)
+    ax.axhspan(reta_inferior, reta_superior, color='blue', alpha=0.2)
+
+    # Ajustes de eixos e rótulos
+    ax.set_xticks(range(len(amostras)))
+    ax.set_xticklabels(amostras,fontsize=12, rotation=90, fontweight='bold', ha='center')
+    ax.set_xlabel("ccRCC Patients", fontsize=14, fontweight='bold')  # Adiciona título ao eixo X
+    ax.tick_params(axis='y', labelsize=14)
+    for label in ax.get_yticklabels():
+        label.set_fontweight('bold')
+
+    ax.set_ylabel("log2 lfq", fontsize=14, fontweight='bold')
+    ax.set_title(f"{df.columns[col]}", fontsize=15, fontweight='bold')
+
+    ax.set_ylim(top=max(valores_media + valores_sd) * 1.2)
+   
+    # Salvar como SVG
+    nome_arquivo = f"{df.columns[col]}.svg".replace("/", "_")
+    caminho_completo = os.path.join(output_folder, nome_arquivo)
+    plt.tight_layout()
+    plt.savefig(caminho_completo, format='svg', dpi=1200)
+    plt.close()
+
+print("Gráficos SVG salvos com sucesso!")
